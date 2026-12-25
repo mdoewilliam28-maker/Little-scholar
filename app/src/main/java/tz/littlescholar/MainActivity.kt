@@ -109,7 +109,7 @@ private fun LittleScholarApp() {
     var customTopic by remember { mutableStateOf(prefs.getString("customTopic","") ?: "") }
     var teacherNote by remember { mutableStateOf(prefs.getString("teacherNote","") ?: "") }
     var childName by remember { mutableStateOf(prefs.getString("childName","Rania") ?: "Rania") }
-    var bookmarked by remember { mutableStateOf(prefs.getStringSet("bookmarks", emptySet())?.toMutableSet() ?: mutableSetOf()) }
+    var bookmarked by remember { mutableStateOf<Set<String>>(prefs.getStringSet("bookmarks", emptySet()) ?: emptySet()) }
     fun save() {
         prefs.edit().putString("mode",mode).putInt("completed",completed).putInt("points",points)
             .putInt("best",bestScore).putString("customTopic",customTopic).putString("teacherNote",teacherNote)
@@ -133,8 +133,7 @@ private fun LittleScholarApp() {
             if (selectedLesson != null) {
                 LessonDetail(selectedLesson!!, bookmarked.contains(selectedLesson!!.topic),
                     onBookmark={
-                        if(bookmarked.contains(selectedLesson!!.topic)) bookmarked.remove(selectedLesson!!.topic)
-                        else bookmarked.add(selectedLesson!!.topic)
+                        bookmarked = if (bookmarked.contains(selectedLesson!!.topic)) bookmarked - selectedLesson!!.topic else bookmarked + selectedLesson!!.topic
                         save()
                     },onComplete={
                         completed++;points+=10;save();selectedLesson=null
@@ -214,8 +213,8 @@ private fun LittleScholarApp() {
                         Text(lesson.subject,fontWeight=FontWeight.Bold,fontSize=17.sp)
                         Text(lesson.topic,fontSize=13.sp,color=Color.Gray)
                     }
-                    if(bookmarks.contains(lesson.topic)) Icon(Icons.Default.Bookmark,color=Purple,contentDescription="Bookmarked")
-                    Icon(Icons.Default.ChevronRight,color=Purple)
+                    if(bookmarks.contains(lesson.topic)) Icon(Icons.Default.Bookmark,tint=Purple,contentDescription="Bookmarked")
+                    Icon(Icons.Default.ChevronRight,tint=Purple)
                 }
             }
         }
@@ -326,7 +325,7 @@ private fun LittleScholarApp() {
 }
 @Composable private fun RewardCard(title:String,description:String,earned:Boolean) {
     Card(shape=RoundedCornerShape(18.dp)){Row(Modifier.padding(15.dp),verticalAlignment=Alignment.CenterVertically){
-        Icon(if(earned)Icons.Default.EmojiEvents else Icons.Default.Lock,color=if(earned)Purple else Color.LightGray,modifier=Modifier.size(30.dp),contentDescription=null)
+        Icon(if(earned)Icons.Default.EmojiEvents else Icons.Default.Lock,tint=if(earned)Purple else Color.LightGray,modifier=Modifier.size(30.dp),contentDescription=null)
         Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text(title,fontWeight=FontWeight.Bold);Text(description,fontSize=12.sp,color=Color.Gray)}
         Text(if(earned)"Earned" else "Locked",fontSize=11.sp,color=if(earned)Purple else Color.Gray)
     }}
