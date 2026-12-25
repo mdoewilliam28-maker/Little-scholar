@@ -113,7 +113,7 @@ private fun LittleScholarApp() {
     fun save() {
         prefs.edit().putString("mode",mode).putInt("completed",completed).putInt("points",points)
             .putInt("best",bestScore).putString("customTopic",customTopic).putString("teacherNote",teacherNote)
-            .putString("childName",childName).putStringSet("bookmarks",bookmarked).apply()
+            .putString("childName",childName).putStringSet("bookmarks",bookmarked.toMutableSet()).apply()
     }
 
     MaterialTheme(colorScheme = lightColorScheme(primary=Purple,secondary=Sky,background=Cream,surface=Color.White,onSurface=Ink)) {
