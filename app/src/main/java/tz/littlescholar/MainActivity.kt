@@ -214,7 +214,7 @@ private fun LittleScholarApp() {
                         Text(lesson.topic,fontSize=13.sp,color=Color.Gray)
                     }
                     if(bookmarks.contains(lesson.topic)) Icon(Icons.Default.Bookmark,tint=Purple,contentDescription="Bookmarked")
-                    Icon(Icons.Default.ChevronRight,tint=Purple)
+                    Icon(Icons.Default.ChevronRight,tint=Purple,contentDescription="Open lesson")
                 }
             }
         }
