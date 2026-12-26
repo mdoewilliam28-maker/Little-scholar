@@ -6,6 +6,8 @@ import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -21,11 +23,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.speech.tts.TextToSpeech
+import java.util.Locale
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
@@ -83,6 +89,25 @@ fun LearningHubScreen(completed:Int,points:Int,bestScore:Int,onEarn:(Int)->Unit,
     var scanText by remember{mutableStateOf("")}
     var scanResult by remember{mutableStateOf("")}
     var scanStatus by remember{mutableStateOf("Choose a worksheet photo, then review the recognised text.")}
+    var kitoOutfit by remember{mutableIntStateOf(context.getSharedPreferences("little_scholar",0).getInt("kito_outfit",0).coerceIn(0,3))}
+    var kitoMessage by remember{mutableStateOf("Hi! I'm Kito. What shall we learn today?")}
+    var kitoSpeaking by remember{mutableStateOf(false)}
+    val outfits = listOf("Classic black & gold","Ocean blue","Explorer green","Royal purple")
+    val outfitColors = listOf(Color(0xFF171B2E),Color(0xFF125A9C),Color(0xFF176B50),Color(0xFF583B91))
+    val tts = remember { TextToSpeech(context) { } }
+    DisposableEffect(tts) {
+        tts.language = Locale.UK
+        tts.setOnUtteranceProgressListener(object: android.speech.tts.UtteranceProgressListener() {
+            override fun onStart(id:String?) { kitoSpeaking=true }
+            override fun onDone(id:String?) { kitoSpeaking=false }
+            override fun onError(id:String?) { kitoSpeaking=false }
+        })
+        onDispose { tts.stop(); tts.shutdown() }
+    }
+    fun kitoTalk(message:String) {
+        kitoMessage=message
+        tts.speak(message,TextToSpeech.QUEUE_FLUSH,null,"kito-"+System.currentTimeMillis())
+    }
     val imagePicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri:Uri? ->
         if(uri!=null){
             scanStatus="Reading image…"
@@ -122,10 +147,19 @@ fun LearningHubScreen(completed:Int,points:Int,bestScore:Int,onEarn:(Int)->Unit,
                 Button(onClick={tutorAnswer=if(tutorQuestion.isBlank())"Enter a topic or question first." else "Let's work step by step. First, identify the key words. Next, decide what the question asks you to find. Then choose a rule or example from your lesson. Try the first step and check it. Your topic: "+tutorQuestion},modifier=Modifier.fillMaxWidth()){Text("Get guided help")}
                 if(tutorAnswer.isNotBlank())HubPanel {Text("Kito's learning guide",fontWeight=FontWeight.Bold,color=Color(0xFF7565D8));Text(tutorAnswer)}
             }
-            "mascot"->Column(Modifier.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(14.dp)){
-                Spacer(Modifier.height(28.dp));Text("🦉",fontSize=100.sp);Text("Meet Kito!",fontSize=28.sp,fontWeight=FontWeight.ExtraBold,color=Color(0xFF20234A))
-                Text(if(completed>=5)"You have explored several lessons. Keep asking good questions!" else "Every new idea starts with curiosity. Choose a lesson and discover something today.",textAlign=TextAlign.Center)
-                Text("Kito is an optional study companion. Take breaks whenever you need them.",color=Color.Gray,textAlign=TextAlign.Center)
+            "mascot"->Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(13.dp)){
+                Text("Your AI learning companion",fontSize=21.sp,fontWeight=FontWeight.ExtraBold,color=Color(0xFF20234A))
+                KitoCharacter(outfitColors[kitoOutfit],kitoSpeaking)
+                Text("Kito",fontSize=27.sp,fontWeight=FontWeight.ExtraBold,color=Color(0xFF20234A))
+                HubPanel { Text(kitoMessage,textAlign=TextAlign.Center,fontSize=16.sp) }
+                Text("Choose Kito's outfit",fontWeight=FontWeight.Bold)
+                Row(horizontalArrangement=Arrangement.spacedBy(6.dp),modifier=Modifier.fillMaxWidth()){
+                    outfits.forEachIndexed { i,name -> FilterChip(selected=kitoOutfit==i,onClick={kitoOutfit=i;context.getSharedPreferences("little_scholar",0).edit().putInt("kito_outfit",i).apply()},label={Text(listOf("Classic","Ocean","Explorer","Royal")[i],fontSize=11.sp)}) }
+                }
+                Button(onClick={kitoTalk("Hello! I'm Kito, your learning companion. I'm ready to explore, practise and discover with you.")},modifier=Modifier.fillMaxWidth()){Text("Kito, say hello")}
+                OutlinedButton(onClick={kitoTalk(if(completed>=5)"Excellent progress! You've completed \${completed} lessons. Keep being curious and take one topic at a time." else "Every new idea starts with curiosity. Let's open a lesson and learn something new.")},modifier=Modifier.fillMaxWidth()){Text("Give me motivation")}
+                OutlinedButton(onClick={kitoTalk("Here is a smart study tip. Read the question carefully, underline the important information, try one step, and check your answer.")},modifier=Modifier.fillMaxWidth()){Text("Give me a study tip")}
+                Text("Kito speaks using your device's text-to-speech voice. This version uses built-in guided responses; live AI conversation and full 3D animation require a later upgrade.",fontSize=11.sp,color=Color.Gray,textAlign=TextAlign.Center)
             }
             "arena"->Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
                 Text("Offline Quiz Arena",fontSize=22.sp,fontWeight=FontWeight.Bold)
@@ -211,6 +245,27 @@ fun LearningHubScreen(completed:Int,points:Int,bestScore:Int,onEarn:(Int)->Unit,
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)){Text(title,fontWeight=FontWeight.Bold);Text(description,fontSize=12.sp,color=Color.Gray)}
             Text(if(earned)"Earned" else "Locked",fontSize=11.sp,color=if(earned)Color(0xFF7565D8) else Color.Gray)
+        }
+    }
+}
+
+@Composable private fun KitoCharacter(outfit:Color,speaking:Boolean){
+    val transition= rememberInfiniteTransition(label="kito-idle")
+    val bob by transition.animateFloat(initialValue=0f,targetValue=7f,animationSpec=infiniteRepeatable(tween(1100,easing=EaseInOutSine),RepeatMode.Reverse),label="bob")
+    Column(Modifier.fillMaxWidth().offset(y=(-bob).dp),horizontalAlignment=Alignment.CenterHorizontally){
+        Box(Modifier.size(width=170.dp,height=205.dp),contentAlignment=Alignment.TopCenter){
+            Box(Modifier.padding(top=82.dp).size(width=150.dp,height=118.dp).clip(RoundedCornerShape(topStart=48.dp,topEnd=48.dp,bottomStart=20.dp,bottomEnd=20.dp)).background(Brush.verticalGradient(listOf(outfit,outfit.copy(alpha=.82f)))))
+            Box(Modifier.padding(top=0.dp).size(104.dp).clip(RoundedCornerShape(48.dp)).background(Color(0xFF9B5C3C)),contentAlignment=Alignment.Center){
+                Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)){
+                    Row(horizontalArrangement=Arrangement.spacedBy(25.dp)){
+                        Box(Modifier.size(10.dp).clip(RoundedCornerShape(50)).background(Color(0xFF17121A)))
+                        Box(Modifier.size(10.dp).clip(RoundedCornerShape(50)).background(Color(0xFF17121A)))
+                    }
+                    Box(Modifier.width(24.dp).height(if(speaking)14.dp else 5.dp).clip(RoundedCornerShape(50)).background(Color(0xFF54251F)))
+                }
+                Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(34.dp).clip(RoundedCornerShape(topStart=50.dp,topEnd=50.dp)).background(Color(0xFF211914)))
+            }
+            Text("✦",modifier=Modifier.align(Alignment.BottomCenter).padding(bottom=9.dp),color=Color(0xFFFFD45A),fontSize=24.sp)
         }
     }
 }
