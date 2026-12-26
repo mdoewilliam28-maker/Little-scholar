@@ -75,7 +75,7 @@ fun LearningHubScreen(completed:Int,points:Int,bestScore:Int,onEarn:(Int)->Unit,
     var question by remember{mutableStateOf(newHubQuestion(1))}
     var selected by remember{mutableIntStateOf(-1)}
     var checked by remember{mutableStateOf(false)}
-    var level by remember{mutableIntStateOf(1)}
+    var level by remember{mutableIntStateOf(context.getSharedPreferences("little_scholar",0).getInt("difficulty_Multiplication",1).coerceIn(1,5))}
     var tutorQuestion by remember{mutableStateOf("")}
     var tutorAnswer by remember{mutableStateOf("")}
     var temperature by remember{mutableFloatStateOf(20f)}
