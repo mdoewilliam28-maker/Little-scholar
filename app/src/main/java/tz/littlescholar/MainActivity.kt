@@ -39,7 +39,7 @@ class MainActivity : ComponentActivity() {
 
 private enum class Page(val label: String) {
     Home("Home"), Lessons("Lessons"), Exams("Exams"), Progress("Progress"),
-    Timetable("Timetable"), Games("Games"), Rewards("Rewards"), Settings("Settings")
+    Timetable("Timetable"), Games("Games"), Discover("Discover"), Rewards("Rewards"), Settings("Settings")
 }
 private data class Lesson(val day:String, val subject:String, val topic:String, val notes:String, val example:String, val activity:String, val questions:String)
 private data class QuizQuestion(val question:String, val choices:List<String>, val answer:Int, val explanation:String)
@@ -124,7 +124,7 @@ private fun LittleScholarApp() {
                         icon={ Icon(when(item){
                             Page.Home->Icons.Default.Home; Page.Lessons->Icons.Default.MenuBook
                             Page.Exams->Icons.Default.Quiz; Page.Progress->Icons.Default.Insights
-                            Page.Timetable->Icons.Default.CalendarMonth; Page.Games->Icons.Default.SportsEsports
+                            Page.Timetable->Icons.Default.CalendarMonth; Page.Games->Icons.Default.SportsEsports; Page.Discover->Icons.Default.Explore
                             Page.Rewards->Icons.Default.EmojiEvents; Page.Settings->Icons.Default.Settings
                         },contentDescription=item.label) },label={Text(item.label,fontSize=9.sp)})
                 }
@@ -154,6 +154,7 @@ private fun LittleScholarApp() {
                 Page.Progress -> ProgressScreen(completed,bestScore,points,teacherNote,{teacherNote=it;save()},Modifier.padding(padding))
                 Page.Timetable -> TimetableScreen({selectedLesson=it},Modifier.padding(padding))
                 Page.Games -> GamesScreen({points+=it;save()},Modifier.padding(padding))
+                Page.Discover -> LearningHubScreen(completed,points,bestScore,{points+=it;save()},{topic,correct -> val key="mastery_"+topic.replace(" ","_"); val old=prefs.getInt(key,0); prefs.edit().putInt(key,(old+if(correct)1 else -1).coerceAtLeast(0)).apply(); if(correct){points+=2;save()} })
                 Page.Rewards -> RewardsScreen(points,completed,bestScore,Modifier.padding(padding))
                 Page.Settings -> SettingsScreen(mode,{mode=it;save()},childName,{childName=it;save()},customTopic,{customTopic=it;save()},Modifier.padding(padding))
             }
