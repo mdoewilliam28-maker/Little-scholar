@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -159,7 +160,7 @@ fun LearningHubScreen(completed:Int,points:Int,bestScore:Int,onEarn:(Int)->Unit,
                 Button(onClick={kitoTalk("Hello! I'm Kito, your learning companion. I'm ready to explore, practise and discover with you.")},modifier=Modifier.fillMaxWidth()){Text("Kito, say hello")}
                 OutlinedButton(onClick={kitoTalk(if(completed>=5)"Excellent progress! You've completed \${completed} lessons. Keep being curious and take one topic at a time." else "Every new idea starts with curiosity. Let's open a lesson and learn something new.")},modifier=Modifier.fillMaxWidth()){Text("Give me motivation")}
                 OutlinedButton(onClick={kitoTalk("Here is a smart study tip. Read the question carefully, underline the important information, try one step, and check your answer.")},modifier=Modifier.fillMaxWidth()){Text("Give me a study tip")}
-                Text("Kito speaks using your device's text-to-speech voice. This version uses built-in guided responses; live AI conversation and full 3D animation require a later upgrade.",fontSize=11.sp,color=Color.Gray,textAlign=TextAlign.Center)
+                Text("Kito is a stylised 3D-look character with idle movement, a waving arm, outfit colours and a speaking-mouth animation. Voice uses Android text-to-speech; live AI conversation and a true real-time 3D model are not included yet.",fontSize=11.sp,color=Color.Gray,textAlign=TextAlign.Center)
             }
             "arena"->Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
                 Text("Offline Quiz Arena",fontSize=22.sp,fontWeight=FontWeight.Bold)
@@ -251,21 +252,54 @@ fun LearningHubScreen(completed:Int,points:Int,bestScore:Int,onEarn:(Int)->Unit,
 
 @Composable private fun KitoCharacter(outfit:Color,speaking:Boolean){
     val transition= rememberInfiniteTransition(label="kito-idle")
-    val bob by transition.animateFloat(initialValue=0f,targetValue=7f,animationSpec=infiniteRepeatable(tween(1100,easing=EaseInOutSine),RepeatMode.Reverse),label="bob")
-    Column(Modifier.fillMaxWidth().offset(y=(-bob).dp),horizontalAlignment=Alignment.CenterHorizontally){
-        Box(Modifier.size(width=170.dp,height=205.dp),contentAlignment=Alignment.TopCenter){
-            Box(Modifier.padding(top=82.dp).size(width=150.dp,height=118.dp).clip(RoundedCornerShape(topStart=48.dp,topEnd=48.dp,bottomStart=20.dp,bottomEnd=20.dp)).background(Brush.verticalGradient(listOf(outfit,outfit.copy(alpha=.82f)))))
-            Box(Modifier.padding(top=0.dp).size(104.dp).clip(RoundedCornerShape(48.dp)).background(Color(0xFF9B5C3C)),contentAlignment=Alignment.Center){
-                Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)){
-                    Row(horizontalArrangement=Arrangement.spacedBy(25.dp)){
-                        Box(Modifier.size(10.dp).clip(RoundedCornerShape(50)).background(Color(0xFF17121A)))
-                        Box(Modifier.size(10.dp).clip(RoundedCornerShape(50)).background(Color(0xFF17121A)))
-                    }
-                    Box(Modifier.width(24.dp).height(if(speaking)14.dp else 5.dp).clip(RoundedCornerShape(50)).background(Color(0xFF54251F)))
-                }
-                Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(34.dp).clip(RoundedCornerShape(topStart=50.dp,topEnd=50.dp)).background(Color(0xFF211914)))
+    val bob by transition.animateFloat(0f,5f,infiniteRepeatable(tween(1400,easing=EaseInOutSine),RepeatMode.Reverse),label="bob")
+    val wave by transition.animateFloat(-7f,7f,infiniteRepeatable(tween(650,easing=EaseInOutSine),RepeatMode.Reverse),label="wave")
+    val mouthHeight by animateDpAsState(if(speaking)13.dp else 4.dp,label="mouth")
+    val skin=Color(0xFF9B5B3B)
+    val hair=Color(0xFF211914)
+    val gold=Color(0xFFFFD15A)
+    Box(Modifier.fillMaxWidth().height(290.dp),contentAlignment=Alignment.Center){
+        Box(Modifier.align(Alignment.BottomCenter).padding(bottom=8.dp).width(190.dp).height(22.dp).clip(RoundedCornerShape(50)).background(Color(0x22000000)))
+        Box(Modifier.offset(y=(-bob).dp).width(230.dp).height(275.dp),contentAlignment=Alignment.BottomCenter){
+            // Backpack and shoulders
+            Row(Modifier.align(Alignment.BottomCenter).padding(bottom=3.dp),horizontalArrangement=Arrangement.spacedBy(100.dp)){
+                Box(Modifier.width(40.dp).height(118.dp).shadow(8.dp,RoundedCornerShape(22.dp)).background(Brush.horizontalGradient(listOf(Color(0xFF222B43),Color(0xFF59627B))),RoundedCornerShape(22.dp)))
             }
-            Text("✦",modifier=Modifier.align(Alignment.BottomCenter).padding(bottom=9.dp),color=Color(0xFFFFD45A),fontSize=24.sp)
+            // Torso and hood
+            Box(Modifier.align(Alignment.BottomCenter).padding(bottom=0.dp).width(174.dp).height(142.dp).shadow(15.dp,RoundedCornerShape(topStart=58.dp,topEnd=58.dp,bottomStart=24.dp,bottomEnd=24.dp)).background(Brush.linearGradient(listOf(outfit.copy(red=(outfit.red*.75f).coerceIn(0f,1f)),outfit,Color(0xFF080D1B))),RoundedCornerShape(topStart=58.dp,topEnd=58.dp,bottomStart=24.dp,bottomEnd=24.dp)))
+            // Neck
+            Box(Modifier.align(Alignment.BottomCenter).padding(bottom=117.dp).width(43.dp).height(45.dp).background(Brush.horizontalGradient(listOf(Color(0xFF75402F),skin,Color(0xFF6B382C))),RoundedCornerShape(12.dp)))
+            // Head with ears and soft highlight
+            Row(Modifier.align(Alignment.TopCenter).padding(top=18.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy((-2).dp)){
+                Box(Modifier.size(24.dp,34.dp).shadow(3.dp,CircleShape).background(skin,CircleShape))
+                Box(Modifier.size(112.dp,126.dp).shadow(14.dp,RoundedCornerShape(48.dp)).background(Brush.linearGradient(listOf(Color(0xFFC17B53),skin,Color(0xFF713D2D))),RoundedCornerShape(48.dp)),contentAlignment=Alignment.Center){
+                    Column(Modifier.fillMaxWidth().padding(top=42.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)){
+                        Row(horizontalArrangement=Arrangement.spacedBy(25.dp)){
+                            KitoEye()
+                            KitoEye()
+                        }
+                        Box(Modifier.width(24.dp).height(13.dp).clip(RoundedCornerShape(50)).background(Color(0x55713D2D)))
+                        Box(Modifier.width(27.dp).height(mouthHeight).shadow(1.dp,CircleShape).clip(RoundedCornerShape(50)).background(Color(0xFF54231F)))
+                    }
+                    // Hair cap and curls
+                    Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(47.dp).shadow(5.dp,RoundedCornerShape(topStart=50.dp,topEnd=50.dp,bottomStart=20.dp,bottomEnd=20.dp)).background(Brush.verticalGradient(listOf(Color(0xFF403027),hair)),RoundedCornerShape(topStart=50.dp,topEnd=50.dp,bottomStart=20.dp,bottomEnd=20.dp)))
+                }
+                Box(Modifier.size(24.dp,34.dp).shadow(3.dp,CircleShape).background(skin,CircleShape))
+            }
+            // Raised welcoming arm
+            Box(Modifier.align(Alignment.CenterEnd).padding(end=1.dp).offset(y=(-8).dp).width(33.dp).height(105.dp).graphicsLayer { rotationZ=wave }.shadow(7.dp,RoundedCornerShape(22.dp)).background(Brush.horizontalGradient(listOf(skin,Color(0xFFB97850))),RoundedCornerShape(22.dp)))
+            Box(Modifier.align(Alignment.CenterEnd).padding(end=0.dp).offset(x=4.dp,y=(-61).dp).size(38.dp).shadow(5.dp,CircleShape).background(Brush.radialGradient(listOf(Color(0xFFC9845B),skin)),CircleShape))
+            // Outfit badge and gold drawstrings
+            Text("✦",Modifier.align(Alignment.BottomCenter).padding(bottom=22.dp),color=gold,fontSize=25.sp)
+            Row(Modifier.align(Alignment.BottomCenter).padding(bottom=54.dp),horizontalArrangement=Arrangement.spacedBy(38.dp)){
+                Box(Modifier.width(3.dp).height(22.dp).clip(CircleShape).background(gold))
+                Box(Modifier.width(3.dp).height(22.dp).clip(CircleShape).background(gold))
+            }
         }
+    }
+}
+@Composable private fun KitoEye(){
+    Box(Modifier.size(17.dp,22.dp).shadow(2.dp,CircleShape).background(Color(0xFF241A16),CircleShape),contentAlignment=Alignment.TopEnd){
+        Box(Modifier.padding(4.dp).size(5.dp).background(Color.White,CircleShape))
     }
 }
