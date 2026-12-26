@@ -252,7 +252,7 @@ fun LearningHubScreen(completed:Int,points:Int,bestScore:Int,onEarn:(Int)->Unit,
     }
 }
 
-@Composable private fun KitoCharacter(outfit:Color,speaking:Boolean){
+@Composable internal fun KitoCharacter(outfit:Color,speaking:Boolean){
     val transition= rememberInfiniteTransition(label="kito-idle")
     val bob by transition.animateFloat(0f,5f,infiniteRepeatable(tween(1400,easing=EaseInOutSine),RepeatMode.Reverse),label="bob")
     val wave by transition.animateFloat(-7f,7f,infiniteRepeatable(tween(650,easing=EaseInOutSine),RepeatMode.Reverse),label="wave")
@@ -300,6 +300,75 @@ fun LearningHubScreen(completed:Int,points:Int,bestScore:Int,onEarn:(Int)->Unit,
         }
     }
 }
+
+@Composable
+fun KitoCompanionOverlay(learnerName:String,completed:Int,points:Int,modifier:Modifier=Modifier) {
+    val context=LocalContext.current
+    var expanded by remember { mutableStateOf(false) }
+    var welcome by remember { mutableStateOf(true) }
+    var question by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("Hi $learnerName! I'm Kito. I can help you understand lessons, practise questions and celebrate your progress.") }
+    var outfit by remember { mutableIntStateOf(context.getSharedPreferences("little_scholar",0).getInt("kito_outfit",0).coerceIn(0,3)) }
+    val colors=listOf(Color(0xFF171B2E),Color(0xFF125A9C),Color(0xFF176B50),Color(0xFF583B91))
+    val tts= remember { TextToSpeech(context) {} }
+    DisposableEffect(tts) { onDispose { tts.stop(); tts.shutdown() } }
+    val entrance by animateFloatAsState(if(welcome) 1f else 0f,animationSpec=tween(650),label="kitoEntrance")
+    Box(modifier) {
+        if(welcome) {
+            Box(Modifier.fillMaxWidth().padding(start=12.dp,bottom=12.dp).graphicsLayer {
+                alpha=entrance
+                scaleX=.78f+.22f*entrance
+                scaleY=.78f+.22f*entrance
+                translationY=(1f-entrance)*100f
+            },contentAlignment=Alignment.Center) {
+                Card(shape=RoundedCornerShape(28.dp),colors=CardDefaults.cardColors(containerColor=Color.White),elevation=CardDefaults.cardElevation(16.dp)) {
+                    Column(Modifier.padding(14.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                        Text("Kito is here!",fontSize=23.sp,fontWeight=FontWeight.ExtraBold,color=Color(0xFF20234A))
+                        KitoCharacter(colors[outfit],false)
+                        Text("Hello, $learnerName! Ready for today's discoveries? I'll stay with you while you learn.",textAlign=TextAlign.Center,color=Color(0xFF34364F))
+                        Button(onClick={welcome=false;tts.speak("Hello $learnerName! I'm Kito. Let's learn something wonderful today.",TextToSpeech.QUEUE_FLUSH,null,"kito-welcome")},modifier=Modifier.fillMaxWidth()) { Text("Let's learn!") }
+                        TextButton(onClick={welcome=false}) { Text("Continue to home") }
+                    }
+                }
+            }
+        } else {
+            Column(horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                if(expanded) {
+                    Card(Modifier.widthIn(max=310.dp).fillMaxWidth(),shape=RoundedCornerShape(22.dp),elevation=CardDefaults.cardElevation(12.dp),colors=CardDefaults.cardColors(containerColor=Color.White)) {
+                        Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+                            Row(verticalAlignment=Alignment.CenterVertically) {
+                                Text("Kito • Learning companion",Modifier.weight(1f),fontWeight=FontWeight.Bold,color=Color(0xFF20234A))
+                                TextButton(onClick={expanded=false}) { Text("Close") }
+                            }
+                            Text(message,color=Color(0xFF34364F),lineHeight=20.sp)
+                            OutlinedTextField(question,{question=it},modifier=Modifier.fillMaxWidth(),label={Text("Ask Kito for help")},minLines=2)
+                            Button(onClick={
+                                val q=question.trim()
+                                message=if(q.isBlank()) "Tell me what you are studying and I will help you break it into smaller steps." else "Let's explore: $q. First, tell me what you already know about this topic. Then we can identify the important words, look at an example and practise one step at a time. You have completed $completed lessons and collected $points points. Keep going steadily!"
+                                tts.speak(message,TextToSpeech.QUEUE_FLUSH,null,"kito-reply")
+                                question=""
+                            },modifier=Modifier.fillMaxWidth()) { Text("Ask Kito") }
+                            Row(horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                                TextButton(onClick={message="Great effort, $learnerName! You have completed $completed lessons and earned $points points. Choose one small goal for your next study session.";tts.speak(message,TextToSpeech.QUEUE_FLUSH,null,"kito-motivate")}) { Text("Motivate me") }
+                                TextButton(onClick={message="Study tip: read the whole question, underline the important information, try one step, and check whether your answer makes sense.";tts.speak(message,TextToSpeech.QUEUE_FLUSH,null,"kito-tip")}) { Text("Study tip") }
+                            }
+                            Text("Choose an outfit",fontWeight=FontWeight.Bold,fontSize=12.sp)
+                            Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                                listOf("Black","Blue","Green","Purple").forEachIndexed { i,label ->
+                                    FilterChip(selected=outfit==i,onClick={outfit=i;context.getSharedPreferences("little_scholar",0).edit().putInt("kito_outfit",i).apply()},label={Text(label,fontSize=10.sp)})
+                                }
+                            }
+                        }
+                    }
+                }
+                FilledTonalButton(onClick={expanded=!expanded},shape=RoundedCornerShape(24.dp)) {
+                    Text("🧑🏾‍🎓 Kito  ${if(expanded)"▲" else "•"}",fontWeight=FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
 @Composable private fun KitoEye(){
     Box(Modifier.size(17.dp,22.dp).shadow(2.dp,CircleShape).background(Color(0xFF241A16),CircleShape),contentAlignment=Alignment.TopEnd){
         Box(Modifier.padding(4.dp).size(5.dp).background(Color.White,CircleShape))
