@@ -120,7 +120,7 @@ fun LearningHubScreen(completed:Int,points:Int,bestScore:Int,onEarn:(Int)->Unit,
                 Text("This first version provides an offline guided tutor. Live AI explanations will be connected through a protected service in a later update.",color=Color.Gray)
                 OutlinedTextField(tutorQuestion,{tutorQuestion=it},modifier=Modifier.fillMaxWidth(),label={Text("What would you like help understanding?")},minLines=2)
                 Button(onClick={tutorAnswer=if(tutorQuestion.isBlank())"Enter a topic or question first." else "Let's work step by step. First, identify the key words. Next, decide what the question asks you to find. Then choose a rule or example from your lesson. Try the first step and check it. Your topic: "+tutorQuestion},modifier=Modifier.fillMaxWidth()){Text("Get guided help")}
-                if(tutorAnswer.isNotBlank())Panel{Text("Kito's learning guide",fontWeight=FontWeight.Bold,color=Color(0xFF7565D8));Text(tutorAnswer)}
+                if(tutorAnswer.isNotBlank())HubPanel {Text("Kito's learning guide",fontWeight=FontWeight.Bold,color=Color(0xFF7565D8));Text(tutorAnswer)}
             }
             "mascot"->Column(Modifier.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(14.dp)){
                 Spacer(Modifier.height(28.dp));Text("🦉",fontSize=100.sp);Text("Meet Kito!",fontSize=28.sp,fontWeight=FontWeight.ExtraBold,color=Color(0xFF20234A))
@@ -130,7 +130,7 @@ fun LearningHubScreen(completed:Int,points:Int,bestScore:Int,onEarn:(Int)->Unit,
             "arena"->Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
                 Text("Offline Quiz Arena",fontSize=22.sp,fontWeight=FontWeight.Bold)
                 Text("Adaptive practice level "+level+". Each round generates a fresh multiplication question.",color=Color.Gray)
-                Panel{
+                HubPanel {
                     Text(question.prompt,fontSize=20.sp,fontWeight=FontWeight.Bold)
                     question.choices.forEachIndexed{i,choice->Row(Modifier.fillMaxWidth().clickable(enabled=!checked){selected=i}.padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically){RadioButton(selected=selected==i,onClick={selected=i},enabled=!checked);Text(choice)}}
                     if(checked)Text(if(selected==question.answer)"Correct. "+question.explanation else "Not quite. "+question.explanation,color=if(selected==question.answer)Color(0xFF248653)else Color(0xFF9A6530))
@@ -153,10 +153,10 @@ fun LearningHubScreen(completed:Int,points:Int,bestScore:Int,onEarn:(Int)->Unit,
             }
             "tanzania"->LazyColumn(verticalArrangement=Arrangement.spacedBy(10.dp)){
                 item{Text("Explore Tanzania",fontSize=22.sp,fontWeight=FontWeight.Bold);Text("A starter collection of country-learning notes.",color=Color.Gray)}
-                item{Panel{Text("Dodoma",fontWeight=FontWeight.Bold,color=Color(0xFF7565D8));Text("Dodoma is Tanzania's capital city.")}}
-                item{Panel{Text("Mount Kilimanjaro",fontWeight=FontWeight.Bold,color=Color(0xFF7565D8));Text("Kilimanjaro, in north-eastern Tanzania, is Africa's highest mountain.")}}
-                item{Panel{Text("Lake Victoria",fontWeight=FontWeight.Bold,color=Color(0xFF7565D8));Text("Lake Victoria is shared by Tanzania, Uganda and Kenya and is Africa's largest lake by surface area.")}}
-                item{Panel{Text("Indian Ocean",fontWeight=FontWeight.Bold,color=Color(0xFF7565D8));Text("Tanzania has an Indian Ocean coastline, with islands including Zanzibar, Pemba and Mafia.")}}
+                item{HubPanel {Text("Dodoma",fontWeight=FontWeight.Bold,color=Color(0xFF7565D8));Text("Dodoma is Tanzania's capital city.")}}
+                item{HubPanel {Text("Mount Kilimanjaro",fontWeight=FontWeight.Bold,color=Color(0xFF7565D8));Text("Kilimanjaro, in north-eastern Tanzania, is Africa's highest mountain.")}}
+                item{HubPanel {Text("Lake Victoria",fontWeight=FontWeight.Bold,color=Color(0xFF7565D8));Text("Lake Victoria is shared by Tanzania, Uganda and Kenya and is Africa's largest lake by surface area.")}}
+                item{HubPanel {Text("Indian Ocean",fontWeight=FontWeight.Bold,color=Color(0xFF7565D8));Text("Tanzania has an Indian Ocean coastline, with islands including Zanzibar, Pemba and Mafia.")}}
                 item{Text("This starter set will be expanded and curriculum-reviewed.",fontSize=12.sp,color=Color.Gray)}
             }
             "scan"->Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
@@ -165,23 +165,23 @@ fun LearningHubScreen(completed:Int,points:Int,bestScore:Int,onEarn:(Int)->Unit,
                 Text(scanStatus,fontSize=12.sp,color=Color.Gray)
                 OutlinedTextField(scanText,{scanText=it},modifier=Modifier.fillMaxWidth(),label={Text("Recognised question — edit if needed")},minLines=4)
                 Button(onClick={scanResult=solveArithmetic(scanText)},modifier=Modifier.fillMaxWidth()){Text("Explain calculation")}
-                if(scanResult.isNotBlank())Panel{Text(scanResult)}
+                if(scanResult.isNotBlank())HubPanel {Text(scanResult)}
                 Text("The first solver supports one-step arithmetic expressions. More question types need accuracy testing.",fontSize=12.sp,color=Color.Gray)
             }
             "passport"->Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
                 Text("Your Scholar Passport",fontSize=22.sp,fontWeight=FontWeight.Bold)
                 Text("A private record of milestones stored on this device.",color=Color.Gray)
-                Panel{Text("Lessons completed: "+completed);Text("Learning points: "+points);Text("Best quiz result: "+bestScore+" / 6")}
-                RewardCard("First Steps","Complete your first lesson",completed>=1)
-                RewardCard("Curious Learner","Complete 5 lessons",completed>=5)
-                RewardCard("Quiz Starter","Score at least 4 in a quiz",bestScore>=4)
-                RewardCard("Learning Champion","Collect 100 points",points>=100)
+                HubPanel {Text("Lessons completed: "+completed);Text("Learning points: "+points);Text("Best quiz result: "+bestScore+" / 6")}
+                HubRewardCard("First Steps","Complete your first lesson",completed>=1)
+                HubRewardCard("Curious Learner","Complete 5 lessons",completed>=5)
+                HubRewardCard("Quiz Starter","Score at least 4 in a quiz",bestScore>=4)
+                HubRewardCard("Learning Champion","Collect 100 points",points>=100)
                 Text("These are app milestones, not official school or NECTA certificates.",fontSize=12.sp,color=Color.Gray)
             }
             "report"->Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(12.dp)){
                 Text("Parent learning report",fontSize=22.sp,fontWeight=FontWeight.Bold)
                 Text("Create a PDF summary using learning data stored on this device.",color=Color.Gray)
-                Panel{Text("Lessons completed: "+completed);Text("Learning points: "+points);Text("Best quiz score: "+bestScore+" / 6")}
+                HubPanel {Text("Lessons completed: "+completed);Text("Learning points: "+points);Text("Best quiz score: "+bestScore+" / 6")}
                 Button(onClick={pdfPicker.launch("Little-Scholar-Parent-Report.pdf")},modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.Download,null);Spacer(Modifier.width(8.dp));Text("Export PDF report")}
                 Text("Share the report only with a parent, guardian or teacher you trust.",fontSize=12.sp,color=Color.Gray)
             }
@@ -195,6 +195,22 @@ fun LearningHubScreen(completed:Int,points:Int,bestScore:Int,onEarn:(Int)->Unit,
             Text(emoji,fontSize=30.sp);Spacer(Modifier.width(13.dp))
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){Text(title,fontWeight=FontWeight.Bold,fontSize=16.sp);Text(description,fontSize=12.sp,color=Color.Gray)}
             Text("›",fontSize=27.sp,color=Color(0xFF7565D8))
+        }
+    }
+}
+
+@Composable private fun HubPanel(content:@Composable ColumnScope.()->Unit){
+    Card(shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth()){
+        Column(Modifier.padding(15.dp),verticalArrangement=Arrangement.spacedBy(8.dp),content=content)
+    }
+}
+@Composable private fun HubRewardCard(title:String,description:String,earned:Boolean){
+    Card(shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth()){
+        Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically){
+            Text(if(earned)"🏅" else "🔒",fontSize=24.sp)
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)){Text(title,fontWeight=FontWeight.Bold);Text(description,fontSize=12.sp,color=Color.Gray)}
+            Text(if(earned)"Earned" else "Locked",fontSize=11.sp,color=if(earned)Color(0xFF7565D8) else Color.Gray)
         }
     }
 }
