@@ -130,36 +130,53 @@ private fun LittleScholarApp() {
                 }
             }
         }) { padding ->
-            if (selectedLesson != null) {
-                LessonDetail(selectedLesson!!, bookmarked.contains(selectedLesson!!.topic),
-                    onBookmark={
-                        bookmarked = if (bookmarked.contains(selectedLesson!!.topic)) bookmarked - selectedLesson!!.topic else bookmarked + selectedLesson!!.topic
-                        save()
-                    },onComplete={
-                        completed++;points+=10;save();selectedLesson=null
-                    },modifier=Modifier.padding(padding))
-            } else when(page) {
-                Page.Home -> HomeScreen(childName,mode,completed,points,{page=Page.Timetable},{page=Page.Lessons},Modifier.padding(padding))
-                Page.Lessons -> LessonsScreen(lessonSearch,{lessonSearch=it},bookmarked, {selectedLesson=it},Modifier.padding(padding))
-                Page.Exams -> ExamsScreen(selectedQuestion,selectedAnswer,quizScore,quizFinished,
-                    onAnswer={selectedAnswer=it},onNext={
-                        if(selectedAnswer==quizQuestions[selectedQuestion].answer) quizScore++
-                        if(selectedQuestion==quizQuestions.lastIndex) {
-                            quizFinished=true
-                            val finalScore=quizScore + if(selectedAnswer==quizQuestions[selectedQuestion].answer) 1 else 0
-                            if(finalScore>bestScore) bestScore=finalScore
-                            points+=finalScore*5;save()
-                        } else {selectedQuestion++;selectedAnswer=-1}
-                    },onRestart={selectedQuestion=0;selectedAnswer=-1;quizScore=0;quizFinished=false},Modifier.padding(padding))
-                Page.Progress -> ProgressScreen(completed,bestScore,points,teacherNote,{teacherNote=it;save()},Modifier.padding(padding))
-                Page.Timetable -> TimetableScreen({selectedLesson=it},Modifier.padding(padding))
-                Page.Games -> GamesScreen({points+=it;save()},Modifier.padding(padding))
-                Page.Discover -> LearningHubScreen(completed,points,bestScore,{points+=it;save()},{topic,correct -> val suffix=topic.replace(" ","_"); val key="mastery_"+suffix; val old=prefs.getInt(key,0); val difficultyKey="difficulty_"+suffix; val difficulty=prefs.getInt(difficultyKey,1); prefs.edit().putInt(key,(old+if(correct)1 else -1).coerceAtLeast(0)).putInt(difficultyKey,(difficulty+if(correct)1 else -1).coerceIn(1,5)).apply(); if(correct){points+=2;save()} })
-                Page.Rewards -> RewardsScreen(points,completed,bestScore,Modifier.padding(padding))
-                Page.Settings -> SettingsScreen(mode,{mode=it;save()},childName,{childName=it;save()},customTopic,{customTopic=it;save()},Modifier.padding(padding))
+            Box(Modifier.fillMaxSize()) {
+                if (selectedLesson != null) {
+                    LessonDetail(selectedLesson!!, bookmarked.contains(selectedLesson!!.topic),
+                        onBookmark={
+                            bookmarked = if (bookmarked.contains(selectedLesson!!.topic)) bookmarked - selectedLesson!!.topic else bookmarked + selectedLesson!!.topic
+                            save()
+                        },onComplete={ completed++;points+=10;save();selectedLesson=null },modifier=Modifier.padding(padding))
+                } else when(page) {
+                    Page.Home -> HomeScreen(childName,mode,completed,points,{page=Page.Timetable},{page=Page.Lessons},Modifier.padding(padding))
+                    Page.Lessons -> LessonsScreen(lessonSearch,{lessonSearch=it},bookmarked,{selectedLesson=it},Modifier.padding(padding))
+                    Page.Exams -> ExamsScreen(selectedQuestion,selectedAnswer,quizScore,quizFinished,
+                        onAnswer={selectedAnswer=it},onNext={
+                            if(selectedAnswer==quizQuestions[selectedQuestion].answer) quizScore++
+                            if(selectedQuestion==quizQuestions.lastIndex) {
+                                quizFinished=true
+                                val finalScore=quizScore+if(selectedAnswer==quizQuestions[selectedQuestion].answer)1 else 0
+                                if(finalScore>bestScore)bestScore=finalScore
+                                points+=finalScore*5;save()
+                            } else {selectedQuestion++;selectedAnswer=-1}
+                        },onRestart={selectedQuestion=0;selectedAnswer=-1;quizScore=0;quizFinished=false},Modifier.padding(padding))
+                    Page.Progress -> ProgressScreen(completed,bestScore,points,teacherNote,{teacherNote=it;save()},Modifier.padding(padding))
+                    Page.Timetable -> TimetableScreen({selectedLesson=it},Modifier.padding(padding))
+                    Page.Games -> GamesScreen({points+=it;save()},Modifier.padding(padding))
+                    Page.Discover -> LearningHubScreen(completed,points,bestScore,{points+=it;save()},{topic,correct -> val suffix=topic.replace(" ","_");val key="mastery_"+suffix;val old=prefs.getInt(key,0);val difficultyKey="difficulty_"+suffix;val difficulty=prefs.getInt(difficultyKey,1);prefs.edit().putInt(key,(old+if(correct)1 else -1).coerceAtLeast(0)).putInt(difficultyKey,(difficulty+if(correct)1 else -1).coerceIn(1,5)).apply();if(correct){points+=2;save()} })
+                    Page.Rewards -> RewardsScreen(points,completed,bestScore,Modifier.padding(padding))
+                    Page.Settings -> SettingsScreen(mode,{mode=it;save()},childName,{childName=it;save()},customTopic,{customTopic=it;save()},Modifier.padding(padding))
+                }
+                KitoCompanionOverlay(childName,completed,points,Modifier.align(Alignment.BottomEnd).padding(end=12.dp,bottom=padding.calculateBottomPadding()+12.dp))
             }
         }
     }
+}
+
+
+private fun expandedLessonNotes(lesson: Lesson): List<Pair<String,String>> {
+    val core=lesson.notes
+    val example=lesson.example
+    val activity=lesson.activity
+    return listOf(
+        "1. Understanding the topic" to "Begin by connecting the topic, ${lesson.topic}, to things learners already know. In ${lesson.subject}, new ideas become easier when a learner can describe them in ordinary language before using formal terms. Read the explanation slowly, pause after each important sentence and ask what it means. The purpose is not simply to memorise a definition. It is to understand why the idea matters, recognise it in a new situation and explain it clearly to another person.\n\n$core",
+        "2. Important ideas and vocabulary" to "Pay attention to the key words used in this topic. Explain each important word without copying a sentence from the page. Make a vocabulary list in an exercise book. Write the word, its meaning and one original example. Where two words seem similar, explain the difference between them. When a new term appears in a question, read the whole sentence and use the surrounding information to understand what is being asked. Return to the definitions during revision and improve them as understanding grows.",
+        "3. A worked example explained carefully" to "Study this example: $example. First identify the information that is already known. Next decide what idea or rule connects that information to the answer. Work through the example one stage at a time rather than jumping straight to the result. Say what you are doing and why. After reaching an answer, check whether it makes sense and whether the original question has been answered. Then create a similar example using different names, numbers or objects. If the new example is difficult, compare it with the original and identify the step that needs more practice.",
+        "4. Everyday applications" to "Learning becomes meaningful when a learner recognises an idea outside the classroom. Look for examples at home, at school and in the local community. Discuss how the topic might help someone solve a problem, make a careful decision, communicate information or understand the environment. Give an example from Tanzania or from familiar surroundings. Ask: What do you notice? What evidence supports your answer? Would the same idea work in a different situation? These questions develop understanding instead of encouraging memorisation alone.",
+        "5. Guided and independent practice" to "$activity Complete the activity in an organised way. Read every instruction before beginning, gather the materials that are needed and write answers in complete sentences where appropriate. If the task involves a calculation, show the working. If it involves observation, record what was actually seen rather than guessing. If it involves writing, organise ideas in a clear order and check spelling and punctuation. After the first attempt, review the work and correct mistakes. Explain what changed and why.",
+        "6. Common mistakes and improvement" to "A common learning mistake is to read quickly and assume that recognising a sentence means understanding it. Another is to memorise an example without learning how to solve a different question. Avoid these habits by closing the book and explaining the main idea from memory, then reopening it to check what was missed. Read questions carefully, underline important information and make sure the answer matches the instruction. When an answer is incorrect, identify the step that needs attention, revisit it, study another example and try a fresh question.",
+        "7. Discussion and revision" to "Discuss the topic with a classmate, parent or teacher. One learner can explain the idea while the other asks questions, then change roles. Make a concept map that links this topic to earlier lessons. Write three questions of your own: one that checks a basic fact, one that asks for an explanation and one that asks the learner to apply the idea in a new situation. At the end of the week, revisit the notes and answer those questions without looking at the page. Regular revision helps knowledge remain available for future lessons."
+    )
 }
 
 @Composable private fun Header(title:String, subtitle:String) {
@@ -226,7 +243,15 @@ private fun LittleScholarApp() {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(13.dp)) {
         Header(lesson.subject,lesson.topic)
         Panel { Text("LEARNING OBJECTIVES",fontWeight=FontWeight.Bold,color=Purple);Text("By the end of this lesson, the learner should explain the key ideas, use the examples and complete the activities independently.") }
-        Panel { Text("TEACHER NOTES & EXPLANATION",fontWeight=FontWeight.Bold,color=Purple);Text(lesson.notes,lineHeight=22.sp) }
+        Panel {
+            Text("TEACHER NOTES & EXPLANATION",fontWeight=FontWeight.Bold,color=Purple)
+            Text(lesson.notes,lineHeight=22.sp)
+            expandedLessonNotes(lesson).forEach { section ->
+                Spacer(Modifier.height(5.dp))
+                Text(section.first,fontWeight=FontWeight.Bold,color=Purple,fontSize=15.sp)
+                Text(section.second,lineHeight=22.sp)
+            }
+        }
         Panel { Text("WORKED EXAMPLE",fontWeight=FontWeight.Bold,color=Purple);Text(lesson.example,lineHeight=22.sp) }
         Panel { Text("CLASS ACTIVITY",fontWeight=FontWeight.Bold,color=Purple);Text(lesson.activity,lineHeight=22.sp) }
         Panel { Text("PRACTICE & HOMEWORK",fontWeight=FontWeight.Bold,color=Purple);Text(lesson.questions,lineHeight=22.sp);Text("Ask the learner to explain each answer. Review mistakes together and practise again.",fontSize=12.sp,color=Color.Gray) }
