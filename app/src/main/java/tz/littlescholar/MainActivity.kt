@@ -154,7 +154,7 @@ private fun LittleScholarApp() {
                 Page.Progress -> ProgressScreen(completed,bestScore,points,teacherNote,{teacherNote=it;save()},Modifier.padding(padding))
                 Page.Timetable -> TimetableScreen({selectedLesson=it},Modifier.padding(padding))
                 Page.Games -> GamesScreen({points+=it;save()},Modifier.padding(padding))
-                Page.Discover -> LearningHubScreen(completed,points,bestScore,{points+=it;save()},{topic,correct -> val key="mastery_"+topic.replace(" ","_"); val old=prefs.getInt(key,0); prefs.edit().putInt(key,(old+if(correct)1 else -1).coerceAtLeast(0)).apply(); if(correct){points+=2;save()} })
+                Page.Discover -> LearningHubScreen(completed,points,bestScore,{points+=it;save()},{topic,correct -> val suffix=topic.replace(" ","_"); val key="mastery_"+suffix; val old=prefs.getInt(key,0); val difficultyKey="difficulty_"+suffix; val difficulty=prefs.getInt(difficultyKey,1); prefs.edit().putInt(key,(old+if(correct)1 else -1).coerceAtLeast(0)).putInt(difficultyKey,(difficulty+if(correct)1 else -1).coerceIn(1,5)).apply(); if(correct){points+=2;save()} })
                 Page.Rewards -> RewardsScreen(points,completed,bestScore,Modifier.padding(padding))
                 Page.Settings -> SettingsScreen(mode,{mode=it;save()},childName,{childName=it;save()},customTopic,{customTopic=it;save()},Modifier.padding(padding))
             }
