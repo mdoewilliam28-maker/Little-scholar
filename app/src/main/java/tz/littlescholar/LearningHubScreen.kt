@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
@@ -26,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -270,7 +272,7 @@ fun LearningHubScreen(completed:Int,points:Int,bestScore:Int,onEarn:(Int)->Unit,
             // Neck
             Box(Modifier.align(Alignment.BottomCenter).padding(bottom=117.dp).width(43.dp).height(45.dp).background(Brush.horizontalGradient(listOf(Color(0xFF75402F),skin,Color(0xFF6B382C))),RoundedCornerShape(12.dp)))
             // Head with ears and soft highlight
-            Row(Modifier.align(Alignment.TopCenter).padding(top=18.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy((-2).dp)){
+            Row(Modifier.align(Alignment.TopCenter).padding(top=18.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(0.dp)){
                 Box(Modifier.size(24.dp,34.dp).shadow(3.dp,CircleShape).background(skin,CircleShape))
                 Box(Modifier.size(112.dp,126.dp).shadow(14.dp,RoundedCornerShape(48.dp)).background(Brush.linearGradient(listOf(Color(0xFFC17B53),skin,Color(0xFF713D2D))),RoundedCornerShape(48.dp)),contentAlignment=Alignment.Center){
                     Column(Modifier.fillMaxWidth().padding(top=42.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)){
