@@ -1,0 +1,200 @@
+package tz.littlescholar
+
+import android.content.Context
+import android.graphics.Paint
+import android.graphics.pdf.PdfDocument
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import java.io.IOException
+import kotlin.random.Random
+
+private data class HubQuestion(val topic:String,val prompt:String,val choices:List<String>,val answer:Int,val explanation:String)
+private fun newHubQuestion(level:Int):HubQuestion {
+    val a=Random.nextInt(2,12+level*3); val b=Random.nextInt(2,10+level*2); val answer=a*b
+    val raw=listOf(answer,answer+2,answer-3,answer+5).shuffled()
+    return HubQuestion("Multiplication","What is "+a+" × "+b+"?",raw.map{it.toString()},raw.indexOf(answer),"Multiply "+a+" by "+b+". The product is "+answer+".")
+}
+private fun solveArithmetic(raw:String):String {
+    val s=raw.replace("×","*").replace("÷","/").replace(" ","")
+    val m=Regex("^(-?\\d+(?:\\.\\d+)?)([+*/-])(-?\\d+(?:\\.\\d+)?)$").matchEntire(s)
+        ?: return "This starter solver handles one-step sums such as 24 × 3 or 90 ÷ 5. Check the recognised text and try again."
+    val a=m.groupValues[1].toDouble(); val op=m.groupValues[2]; val b=m.groupValues[3].toDouble()
+    if(op=="/" && b==0.0) return "Division by zero is not defined. Check the question."
+    val value=when(op){"+"->a+b;"-"->a-b;"*"->a*b;else->a/b}
+    val result=if(value%1.0==0.0)value.toLong().toString() else value.toString()
+    return "Worked answer: "+s+" = "+result+". Identify the operation, calculate, then check your result."
+}
+private fun writeLearningPdf(context:Context,uri:Uri,lessons:Int,points:Int,best:Int) {
+    val pdf=PdfDocument()
+    val page=pdf.startPage(PdfDocument.PageInfo.Builder(595,842,1).create())
+    val heading=Paint().apply{textSize=19f;isFakeBoldText=true;color=android.graphics.Color.rgb(42,42,85)}
+    val body=Paint().apply{textSize=13f;color=android.graphics.Color.DKGRAY}
+    page.canvas.drawText("Little Scholar — Learning Report",40f,60f,heading)
+    page.canvas.drawText("Private learning summary generated on this device",40f,88f,body)
+    page.canvas.drawText("Lessons completed: "+lessons,40f,145f,body)
+    page.canvas.drawText("Learning points: "+points,40f,175f,body)
+    page.canvas.drawText("Best quiz score: "+best+" / 6",40f,205f,body)
+    page.canvas.drawText("Suggested next steps",40f,260f,heading)
+    page.canvas.drawText("• Revisit topics that were difficult.",40f,292f,body)
+    page.canvas.drawText("• Practise a short set of questions regularly.",40f,320f,body)
+    page.canvas.drawText("• Explain new ideas in your own words.",40f,348f,body)
+    page.canvas.drawText("This is an app activity summary, not an official school record.",40f,410f,body)
+    pdf.finishPage(page)
+    context.contentResolver.openOutputStream(uri)?.use{pdf.writeTo(it)}?:throw IOException("Could not write PDF")
+    pdf.close()
+}
+
+@Composable
+fun LearningHubScreen(completed:Int,points:Int,bestScore:Int,onEarn:(Int)->Unit,onPracticeResult:(String,Boolean)->Unit) {
+    val context=LocalContext.current
+    var feature by remember{mutableStateOf("menu")}
+    var question by remember{mutableStateOf(newHubQuestion(1))}
+    var selected by remember{mutableIntStateOf(-1)}
+    var checked by remember{mutableStateOf(false)}
+    var level by remember{mutableIntStateOf(1)}
+    var tutorQuestion by remember{mutableStateOf("")}
+    var tutorAnswer by remember{mutableStateOf("")}
+    var temperature by remember{mutableFloatStateOf(20f)}
+    var circuit by remember{mutableStateOf(false)}
+    var scanText by remember{mutableStateOf("")}
+    var scanResult by remember{mutableStateOf("")}
+    var scanStatus by remember{mutableStateOf("Choose a worksheet photo, then review the recognised text.")}
+    val imagePicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri:Uri? ->
+        if(uri!=null){
+            scanStatus="Reading image…"
+            try{
+                val image=InputImage.fromFilePath(context,uri)
+                TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS).process(image)
+                    .addOnSuccessListener{result->scanText=result.text;scanStatus=if(result.text.isBlank())"No readable text found. Try a clearer image." else "Text extracted. Edit it before solving."}
+                    .addOnFailureListener{scanStatus="Could not read this image. You can type the question instead."}
+            }catch(_:Exception){scanStatus="Could not open image. Try another one."}
+        }
+    }
+    val pdfPicker=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")){uri:Uri? ->
+        if(uri!=null)try{writeLearningPdf(context,uri,completed,points,bestScore)}catch(_:Exception){}
+    }
+    Column(Modifier.fillMaxSize().padding(16.dp)){
+        if(feature!="menu"){
+            Row(verticalAlignment=Alignment.CenterVertically){
+                IconButton(onClick={feature="menu"}){Icon(Icons.Default.ArrowBack,contentDescription="Back")}
+                Text(when(feature){"tutor"->"AI Personal Tutor";"mascot"->"Scholar Mascot";"arena"->"Quiz Arena";"lab"->"Virtual Laboratory";"tanzania"->"Explore Tanzania";"scan"->"Scan and Solve";"passport"->"Scholar Passport";else->"Parent PDF Reports"},fontSize=19.sp,fontWeight=FontWeight.Bold,color=Color(0xFF20234A))
+            }
+        }
+        when(feature){
+            "menu"->LazyColumn(verticalArrangement=Arrangement.spacedBy(10.dp)){
+                item{Text("Discover & Learn",fontSize=26.sp,fontWeight=FontWeight.ExtraBold,color=Color(0xFF20234A));Text("New tools for curious learners",color=Color.Gray)}
+                item{HubFeatureCard("AI Personal Tutor","Guided explanations and hints","🧠"){feature="tutor"}}
+                item{HubFeatureCard("Scholar Mascot","Meet Kito, your learning companion","🦉"){feature="mascot"}}
+                item{HubFeatureCard("Quiz Arena","Adaptive practice challenges","🏆"){feature="arena"}}
+                item{HubFeatureCard("Virtual Laboratory","Explore science through safe simulations","🔬"){feature="lab"}}
+                item{HubFeatureCard("Explore Tanzania","Geography, places and heritage","🇹🇿"){feature="tanzania"}}
+                item{HubFeatureCard("Scan and Solve","Read a worksheet photo and solve a calculation","📷"){feature="scan"}}
+                item{HubFeatureCard("Scholar Passport","Track your learning milestones","🎖️"){feature="passport"}}
+                item{HubFeatureCard("Parent PDF Reports","Export a learning summary","📄"){feature="report"}}
+            }
+            "tutor"->Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                Text("This first version provides an offline guided tutor. Live AI explanations will be connected through a protected service in a later update.",color=Color.Gray)
+                OutlinedTextField(tutorQuestion,{tutorQuestion=it},modifier=Modifier.fillMaxWidth(),label={Text("What would you like help understanding?")},minLines=2)
+                Button(onClick={tutorAnswer=if(tutorQuestion.isBlank())"Enter a topic or question first." else "Let's work step by step. First, identify the key words. Next, decide what the question asks you to find. Then choose a rule or example from your lesson. Try the first step and check it. Your topic: "+tutorQuestion},modifier=Modifier.fillMaxWidth()){Text("Get guided help")}
+                if(tutorAnswer.isNotBlank())Panel{Text("Kito's learning guide",fontWeight=FontWeight.Bold,color=Color(0xFF7565D8));Text(tutorAnswer)}
+            }
+            "mascot"->Column(Modifier.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(14.dp)){
+                Spacer(Modifier.height(28.dp));Text("🦉",fontSize=100.sp);Text("Meet Kito!",fontSize=28.sp,fontWeight=FontWeight.ExtraBold,color=Color(0xFF20234A))
+                Text(if(completed>=5)"You have explored several lessons. Keep asking good questions!" else "Every new idea starts with curiosity. Choose a lesson and discover something today.",textAlign=TextAlign.Center)
+                Text("Kito is an optional study companion. Take breaks whenever you need them.",color=Color.Gray,textAlign=TextAlign.Center)
+            }
+            "arena"->Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                Text("Offline Quiz Arena",fontSize=22.sp,fontWeight=FontWeight.Bold)
+                Text("Adaptive practice level "+level+". Each round generates a fresh multiplication question.",color=Color.Gray)
+                Panel{
+                    Text(question.prompt,fontSize=20.sp,fontWeight=FontWeight.Bold)
+                    question.choices.forEachIndexed{i,choice->Row(Modifier.fillMaxWidth().clickable(enabled=!checked){selected=i}.padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically){RadioButton(selected=selected==i,onClick={selected=i},enabled=!checked);Text(choice)}}
+                    if(checked)Text(if(selected==question.answer)"Correct. "+question.explanation else "Not quite. "+question.explanation,color=if(selected==question.answer)Color(0xFF248653)else Color(0xFF9A6530))
+                    Button(onClick={
+                        if(!checked&&selected>=0){checked=true;val ok=selected==question.answer;onPracticeResult(question.topic,ok);level=if(ok)(level+1).coerceAtMost(5)else(level-1).coerceAtLeast(1)}
+                        else if(checked){question=newHubQuestion(level);selected=-1;checked=false}
+                    },enabled=selected>=0,modifier=Modifier.fillMaxWidth()){Text(if(checked)"Next challenge"else"Check answer")}
+                }
+            }
+            "lab"->Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(13.dp)){
+                Text("Simulation: heating water",fontSize=21.sp,fontWeight=FontWeight.Bold)
+                Text("Move the control to explore a simplified digital model, not a real experiment.",color=Color.Gray)
+                Text("Temperature: "+temperature.toInt()+" °C",fontSize=18.sp,fontWeight=FontWeight.Bold)
+                Slider(value=temperature,onValueChange={temperature=it},valueRange=0f..110f)
+                Text(if(temperature<0f)"Below freezing"else if(temperature<100f)"In this simplified model, water is liquid above 0 °C."else"At around 100 °C at sea level, water boils.")
+                Divider()
+                Text("Simple circuit model",fontSize=19.sp,fontWeight=FontWeight.Bold)
+                Row(verticalAlignment=Alignment.CenterVertically){Switch(circuit,{circuit=it});Spacer(Modifier.width(8.dp));Text(if(circuit)"Circuit closed: model lamp is on."else"Circuit open: model lamp is off.")}
+                Text("Do not build electrical circuits without a qualified adult.",fontSize=12.sp,color=Color.Gray)
+            }
+            "tanzania"->LazyColumn(verticalArrangement=Arrangement.spacedBy(10.dp)){
+                item{Text("Explore Tanzania",fontSize=22.sp,fontWeight=FontWeight.Bold);Text("A starter collection of country-learning notes.",color=Color.Gray)}
+                item{Panel{Text("Dodoma",fontWeight=FontWeight.Bold,color=Color(0xFF7565D8));Text("Dodoma is Tanzania's capital city.")}}
+                item{Panel{Text("Mount Kilimanjaro",fontWeight=FontWeight.Bold,color=Color(0xFF7565D8));Text("Kilimanjaro, in north-eastern Tanzania, is Africa's highest mountain.")}}
+                item{Panel{Text("Lake Victoria",fontWeight=FontWeight.Bold,color=Color(0xFF7565D8));Text("Lake Victoria is shared by Tanzania, Uganda and Kenya and is Africa's largest lake by surface area.")}}
+                item{Panel{Text("Indian Ocean",fontWeight=FontWeight.Bold,color=Color(0xFF7565D8));Text("Tanzania has an Indian Ocean coastline, with islands including Zanzibar, Pemba and Mafia.")}}
+                item{Text("This starter set will be expanded and curriculum-reviewed.",fontSize=12.sp,color=Color.Gray)}
+            }
+            "scan"->Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                Text("Choose a worksheet image. Text recognition runs on the device. Review the extracted text before solving.",color=Color.Gray)
+                OutlinedButton(onClick={imagePicker.launch("image/*")},modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.CameraAlt,null);Spacer(Modifier.width(8.dp));Text("Choose worksheet image")}
+                Text(scanStatus,fontSize=12.sp,color=Color.Gray)
+                OutlinedTextField(scanText,{scanText=it},modifier=Modifier.fillMaxWidth(),label={Text("Recognised question — edit if needed")},minLines=4)
+                Button(onClick={scanResult=solveArithmetic(scanText)},modifier=Modifier.fillMaxWidth()){Text("Explain calculation")}
+                if(scanResult.isNotBlank())Panel{Text(scanResult)}
+                Text("The first solver supports one-step arithmetic expressions. More question types need accuracy testing.",fontSize=12.sp,color=Color.Gray)
+            }
+            "passport"->Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                Text("Your Scholar Passport",fontSize=22.sp,fontWeight=FontWeight.Bold)
+                Text("A private record of milestones stored on this device.",color=Color.Gray)
+                Panel{Text("Lessons completed: "+completed);Text("Learning points: "+points);Text("Best quiz result: "+bestScore+" / 6")}
+                RewardCard("First Steps","Complete your first lesson",completed>=1)
+                RewardCard("Curious Learner","Complete 5 lessons",completed>=5)
+                RewardCard("Quiz Starter","Score at least 4 in a quiz",bestScore>=4)
+                RewardCard("Learning Champion","Collect 100 points",points>=100)
+                Text("These are app milestones, not official school or NECTA certificates.",fontSize=12.sp,color=Color.Gray)
+            }
+            "report"->Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                Text("Parent learning report",fontSize=22.sp,fontWeight=FontWeight.Bold)
+                Text("Create a PDF summary using learning data stored on this device.",color=Color.Gray)
+                Panel{Text("Lessons completed: "+completed);Text("Learning points: "+points);Text("Best quiz score: "+bestScore+" / 6")}
+                Button(onClick={pdfPicker.launch("Little-Scholar-Parent-Report.pdf")},modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.Download,null);Spacer(Modifier.width(8.dp));Text("Export PDF report")}
+                Text("Share the report only with a parent, guardian or teacher you trust.",fontSize=12.sp,color=Color.Gray)
+            }
+        }
+    }
+}
+
+@Composable private fun HubFeatureCard(title:String,description:String,emoji:String,onClick:()->Unit){
+    Card(Modifier.fillMaxWidth().clickable(onClick=onClick),shape=RoundedCornerShape(18.dp)){
+        Row(Modifier.padding(15.dp),verticalAlignment=Alignment.CenterVertically){
+            Text(emoji,fontSize=30.sp);Spacer(Modifier.width(13.dp))
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){Text(title,fontWeight=FontWeight.Bold,fontSize=16.sp);Text(description,fontSize=12.sp,color=Color.Gray)}
+            Text("›",fontSize=27.sp,color=Color(0xFF7565D8))
+        }
+    }
+}
